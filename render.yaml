@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: optislot-api
+    runtime: python
+    repo: https://github.com/Varad2812/OptiSlot
+    branch: codex/persistent-sqlite-backend
+    region: singapore
+    plan: 0.5c-512mb
+    numInstances: 1
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install uv==0.13.9 && uv sync --project backend --frozen --no-dev
+    startCommand: backend/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.18
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: OPTISLOT_DB
+        value: /var/data/optislot/optislot.db
+    disk:
+      name: optislot-data
+      mountPath: /var/data/optislot
+      sizeGB: 1
