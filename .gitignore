@@ -12,3 +12,6 @@ shots/**/*.png
 *.sqlite*
 ~$*
 *.tsbuildinfo
+.env
+.env.*
+!.env.example

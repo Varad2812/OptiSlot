@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
@@ -24,28 +24,44 @@ from app.schemas import (
 from app import warmup
 from app.service import DEMO_ID, Service
 from store.db import DEFAULT_DB, Store
+from store.postgres import PostgresStore
+from store.request_scope import PostgresRequestScope
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "frontend" / "dist"
 MAX_UPLOAD = 50 * 1024 * 1024
 
-svc = Service(Store(os.environ.get("OPTISLOT_DB", DEFAULT_DB)))
+database_url = os.environ.get("OPTISLOT_DATABASE_URL")
+svc = Service(PostgresStore(database_url) if database_url else Store(os.environ.get("OPTISLOT_DB", DEFAULT_DB)))
+
+
+def storage_scope():
+    return svc.store.atomic() if isinstance(svc.store, PostgresStore) else nullcontext()
+
+
+def preload_demo():
+    with storage_scope():
+        svc.get(DEMO_ID)
+        if isinstance(svc.store, PostgresStore):
+            svc.store.cache_generation = svc.store.generation()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    svc.ensure_demo()
+    with storage_scope():
+        svc.ensure_demo()
     if warmup.enabled():
         # the server accepts requests at once; the solver and the demo allocation warm up on a background thread
         # (a request for the demo project simply waits on the project lock until its allocation is ready)
-        warmup.start_background(lambda: svc.get(DEMO_ID))
+        warmup.start_background(preload_demo)
     else:
-        svc.get(DEMO_ID)  # the demo project is allocated before the first request
+        preload_demo()  # the demo project is allocated before the first request
     yield
 
 
 app = FastAPI(title="OptiSlot API", version="0.1.0", description="Allocate. Prove. Revise.", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
+app.add_middleware(PostgresRequestScope, get_service=lambda: svc)
 
 
 @app.exception_handler(KeyError)
