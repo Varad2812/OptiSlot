@@ -8,6 +8,7 @@ The frontend runs on Vercel. The original Python API runs on a **free Render web
 - Branch: `codex/free-supabase-backend`
 - Runtime: Python; `PYTHON_VERSION=3.11.18`
 - Region: Singapore; compute plan: `free`; automatic deploys: disabled
+- Backend: `https://optislot-api-free.onrender.com`
 - Build: `python -m pip install uv==0.13.9 && uv sync --project backend --frozen --no-dev`
 - Start: `backend/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1`
 - Environment: `PYTHONUNBUFFERED=1`; `OPTISLOT_DATABASE_URL` stored only as a server-side secret.

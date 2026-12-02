@@ -15,3 +15,4 @@ shots/**/*.png
 .env
 .env.*
 !.env.example
+supabase/.temp/
